@@ -1,7 +1,7 @@
+
 -------------------------------------------------------------------------------
--- Dr. Kaputa
 -- Emily Francisco
--- seven segment test bench
+-- lab6 top testbench
 -------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -12,81 +12,129 @@ end top_tb;
 
 architecture arch of top_tb is
 
-component top is
-  port (
-    clk             : in  std_logic; 
-    reset           : in  std_logic;
-    btn             : in  std_logic;
-    input           : in  std_logic_vector(7 downto 0);
-    state_out       : out std_logic_vector(3 downto 0);
-    one_out         : out std_logic_vector(6 downto 0);
-    ten_out         : out std_logic_vector(6 downto 0);
-    hun_out         : out std_logic_vector(6 downto 0)
-  );  
-end component; 
+  component top is
+    port (
+      clk       : in  std_logic;
+      reset_n   : in  std_logic;
+      execute   : in  std_logic;
+      switch    : in  std_logic_vector(7 downto 0);
+      op        : in  std_logic_vector(1 downto 0);
+      led       : out std_logic_vector(2 downto 0);
+      bcd_0     : out std_logic_vector(6 downto 0);
+      bcd_1     : out std_logic_vector(6 downto 0);
+      bcd_2     : out std_logic_vector(6 downto 0)
+    );
+  end component;
 
+  constant period : time := 20 ns;
 
-constant period     : time := 20ns;
+  signal clk       : std_logic := '0';
+  signal reset_n   : std_logic := '0';
+  signal execute   : std_logic := '1';
+  signal switch    : std_logic_vector(7 downto 0) := "00000000";
+  signal op        : std_logic_vector(1 downto 0) := "00";
 
-signal output       : std_logic;
-signal clk          : std_logic := '0';
-signal reset        : std_logic := '1';
-signal btn          : std_logic := '1';
-signal input_tb     : std_logic_vector(7 downto 0) := (others => '0'); 
+  signal led       : std_logic_vector(2 downto 0);
+  signal bcd_0     : std_logic_vector(6 downto 0);
+  signal bcd_1     : std_logic_vector(6 downto 0);
+  signal bcd_2     : std_logic_vector(6 downto 0);
 
 begin
 
-sequential_tb : process 
-    begin
-      report "****************** sequential testbench start ****************";
-      wait for 80 ns;   -- let all the initial conditions trickle through
-      for i in 0 to 30 loop
-        wait for 20 ns;
-        if (i = 0) then 
-          input_tb <= "00000101";
-        elsif (i = 2) then
-          input_tb <= "00000010";
-        elsif (i = 8) then 
-          input_tb <= "00000010";
-        elsif (i = 10) then
-          input_tb <= "00000101";
-        elsif (i = 16) then
-          input_tb <= "11001000";
-        elsif (i = 18) then 
-          input_tb <= "01100100";
-        elsif (i = 24) then
-          input_tb <= "01100100";
-        elsif (i = 26) then 
-          input_tb <= "11001000";
-        end if;
-        wait for 20 ns;
-        btn <= not(btn); 
-      end loop;
-      report "****************** sequential testbench stop ****************";
-      wait;
-  end process; 
-  
--- clock process
-clock: process
+  ---------------------------------------------------------------------------
+  -- Sequential testbench
+  ---------------------------------------------------------------------------
+  sequential_tb : process
+  begin
+    report "****************** sequential testbench start ****************";
+
+    -- Allow reset and synchronizers to initialize
+    wait for 4 * period;
+    reset_n <= '1';
+    wait for 4 * period;
+
+    -- First operand: 4
+    switch <= "00000100";
+    wait for 3 * period;
+
+    -- Execute
+    execute <= '0';
+    wait for period;
+    execute <= '1';
+    wait for 8 * period;
+
+    -- Second operand: 8, multiplication
+    switch <= "00001000";
+    op <= "10";
+    wait for 3 * period;
+
+    execute <= '0';
+    wait for period;
+    execute <= '1';
+    wait for 8 * period;
+
+    -- Subtraction
+    switch <= "00000010";
+    op <= "01";
+    wait for 3 * period;
+
+    execute <= '0';
+    wait for period;
+    execute <= '1';
+    wait for 8 * period;
+
+    -- Division
+    switch <= "00000010";
+    op <= "11";
+    wait for 3 * period;
+
+    execute <= '0';
+    wait for period;
+    execute <= '1';
+    wait for 8 * period;
+
+    -- Addition
+    switch <= "00000011";
+    op <= "00";
+    wait for 3 * period;
+
+    execute <= '0';
+    wait for period;
+    execute <= '1';
+    wait for 8 * period;
+
+    report "****************** sequential testbench stop ****************";
+
+    wait;
+  end process;
+
+ 
+  clock : process
   begin
     clk <= not clk;
-    wait for period/2;
-end process; 
- 
--- reset process
-async_reset: process
-  begin
-    wait for 2 * period;
-    reset <= '0';
-    wait;
-end process; 
+    wait for period / 2;
+  end process;
 
-uut: top  
-  port map(        
-    clk            => clk,
-    reset          => reset,
-    btn            => btn,
-    input          => input_tb,
-    one_out        => open
-  );
+  async_reset : process
+  begin
+    reset_n <= '0';
+    wait for 4 * period;
+    reset_n <= '1';
+    wait;
+  end process;
+
+ 
+  uut : top
+    port map (
+      clk     => clk,
+      reset_n => reset_n,
+      execute => execute,
+      switch  => switch,
+      op      => op,
+      led     => led,
+      bcd_0   => bcd_0,
+      bcd_1   => bcd_1,
+      bcd_2   => bcd_2
+    );
+
 end arch;

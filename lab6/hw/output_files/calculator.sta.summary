@@ -1,0 +1,85 @@
+------------------------------------------------------------
+Timing Analyzer Summary
+------------------------------------------------------------
+
+Type  : Slow 1100mV 85C Model Setup 'clk'
+Slack : -25.378
+TNS   : -240.078
+
+Type  : Slow 1100mV 85C Model Hold 'clk'
+Slack : 0.358
+TNS   : 0.000
+
+Type  : Slow 1100mV 85C Model Recovery 'clk'
+Slack : -0.733
+TNS   : -42.276
+
+Type  : Slow 1100mV 85C Model Removal 'clk'
+Slack : 0.543
+TNS   : 0.000
+
+Type  : Slow 1100mV 85C Model Minimum Pulse Width 'clk'
+Slack : -2.225
+TNS   : -58.582
+
+Type  : Slow 1100mV 0C Model Setup 'clk'
+Slack : -26.407
+TNS   : -241.788
+
+Type  : Slow 1100mV 0C Model Hold 'clk'
+Slack : 0.251
+TNS   : 0.000
+
+Type  : Slow 1100mV 0C Model Recovery 'clk'
+Slack : -0.640
+TNS   : -38.002
+
+Type  : Slow 1100mV 0C Model Removal 'clk'
+Slack : 0.471
+TNS   : 0.000
+
+Type  : Slow 1100mV 0C Model Minimum Pulse Width 'clk'
+Slack : -2.225
+TNS   : -61.369
+
+Type  : Fast 1100mV 85C Model Setup 'clk'
+Slack : -13.040
+TNS   : -110.159
+
+Type  : Fast 1100mV 85C Model Hold 'clk'
+Slack : 0.185
+TNS   : 0.000
+
+Type  : Fast 1100mV 85C Model Recovery 'clk'
+Slack : -0.040
+TNS   : -0.712
+
+Type  : Fast 1100mV 85C Model Removal 'clk'
+Slack : 0.315
+TNS   : 0.000
+
+Type  : Fast 1100mV 85C Model Minimum Pulse Width 'clk'
+Slack : -1.702
+TNS   : -20.519
+
+Type  : Fast 1100mV 0C Model Setup 'clk'
+Slack : -12.458
+TNS   : -99.081
+
+Type  : Fast 1100mV 0C Model Hold 'clk'
+Slack : 0.152
+TNS   : 0.000
+
+Type  : Fast 1100mV 0C Model Recovery 'clk'
+Slack : 0.058
+TNS   : 0.000
+
+Type  : Fast 1100mV 0C Model Removal 'clk'
+Slack : 0.261
+TNS   : 0.000
+
+Type  : Fast 1100mV 0C Model Minimum Pulse Width 'clk'
+Slack : -1.702
+TNS   : -20.367
+
+------------------------------------------------------------

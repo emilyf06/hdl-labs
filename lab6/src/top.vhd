@@ -1,230 +1,217 @@
 -------------------------------------------------------------------------------
 -- Emily Francisco
--- lab55 top
+-- lab6 top
 -------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
 
 entity top is
   port (
-    clk             : in  std_logic; 
-    reset           : in  std_logic;
-    btn             : in  std_logic;
-    input           : in  std_logic_vector(7 downto 0);
-    state_out       : out std_logic_vector(3 downto 0);
-    one_out         : out std_logic_vector(6 downto 0);
-    ten_out         : out std_logic_vector(6 downto 0);
-    hun_out         : out std_logic_vector(6 downto 0)
+    clk       : in  std_logic;
+    reset_n   : in  std_logic;                     -- pushbutton, active low
+    execute   : in  std_logic;                     -- pushbutton, active low
+    switch    : in  std_logic_vector(7 downto 0);
+    op        : in  std_logic_vector(1 downto 0);  -- 00 add, 01 sub, 10 mult, 11 div
+    led       : out std_logic_vector(2 downto 0);  -- present state
+    bcd_0     : out std_logic_vector(6 downto 0);
+    bcd_1     : out std_logic_vector(6 downto 0);
+    bcd_2     : out std_logic_vector(6 downto 0)
   );
 end top;
 
 architecture beh of top is
 
+  component synchronizer is
+    generic (bits : integer := 8);
+    port (
+      input   : in  std_logic_vector(bits-1 downto 0);
+      clk     : in  std_logic;
+      reset   : in  std_logic;
+      output  : out std_logic_vector(bits-1 downto 0)
+    );
+  end component;
+
+  component rising_edge_synchronizer is
+    port (
+      clk     : in  std_logic;
+      reset   : in  std_logic;
+      input   : in  std_logic;
+      edge    : out std_logic
+    );
+  end component;
+
+  component alu is
+    port (
+      clk     : in  std_logic;
+      reset   : in  std_logic;
+      a       : in  std_logic_vector(7 downto 0);
+      b       : in  std_logic_vector(7 downto 0);
+      op      : in  std_logic_vector(1 downto 0);
+      result  : out std_logic_vector(7 downto 0)
+    );
+  end component;
+
+  component double_dabble is
+    port (
+      result_padded : in  std_logic_vector(11 downto 0);
+      ones          : out std_logic_vector(3 downto 0);
+      tens          : out std_logic_vector(3 downto 0);
+      hundreds      : out std_logic_vector(3 downto 0)
+    );
+  end component;
+
   component seven_seg is
     port (
-      clk             : in std_logic; 
-      reset           : in std_logic;
-      bcd             : in std_logic_vector(3 downto 0);
-      seven_seg_out   : out std_logic_vector(6 downto 0)
-    );  
-  end component;
-
-  component synchronizer is
-    generic (
-      bits    : integer := 4
-    );
-    port (
-      clk               : in  std_logic;
-      reset             : in  std_logic;
-      async_in          : in  std_logic_vector (bits-1 downto 0);
-      sync_out          : out std_logic_vector (bits-1 downto 0)
+      reset         : in  std_logic;
+      bcd           : in  std_logic_vector(3 downto 0);
+      seven_seg_out : out std_logic_vector(6 downto 0)
     );
   end component;
 
-  component generic_add_sub is
-    generic (
-      bits    : integer := 4
-    );
-    port (
-      a       : in  std_logic_vector(bits-1 downto 0);
-      b       : in  std_logic_vector(bits-1 downto 0);
-      cin     : in  std_logic;
-      add_SUB : in  std_logic;
-      sum     : out std_logic_vector(bits-1 downto 0);
-      cout    : out std_logic
-    );
-  end component;
+  type state_t is (read_s, proc_s, write_s);
+  signal state : state_t;
 
-  component rising_edge_synchronizer is 
-    port (
-      clk               : in std_logic;
-      reset             : in std_logic;
-      input             : in std_logic;
-      edge              : out std_logic
-    );
-  end component;
-  
-  component State_machine is
-    port (
-      clk             : in std_logic; 
-      reset           : in std_logic;
-      button          : in std_logic;
-      state           : out std_logic_vector(3 downto 0)
-    );  
-  end component;
-  
-  component double_dabble is
-    generic (
-      bits    : integer := 10
-    );
-    port (
-      input           : in  std_logic_vector(bits-1 downto 0);
-      ones            : out std_logic_vector(3 downto 0);
-      tens            : out std_logic_vector(3 downto 0);
-      hundreds        : out std_logic_vector(3 downto 0)
-    );  
-  end component;
-  
-  signal btn_sync     : std_logic;
-  signal add_SUB      : std_logic;
-  signal bcd          : std_logic_vector(8 downto 0);
-  signal input_sync   : std_logic_vector(7 downto 0);
-  signal a            : std_logic_vector(7 downto 0);
-  signal b            : std_logic_vector(7 downto 0);
-  signal state        : std_logic_vector(3 downto 0);
-  signal ones         : std_logic_vector(3 downto 0);
-  signal tens         : std_logic_vector(3 downto 0);
-  signal hundreds     : std_logic_vector(3 downto 0);
-  signal result       : std_logic_vector(8 downto 0);
-  
-  constant zero                : std_logic_vector(7 downto 0):= (others => '0');
-  
-  constant input_a             :std_logic_vector(3 downto 0) := "0001";
-  constant input_b             :std_logic_vector(3 downto 0) := "0010";
-  constant display_add         :std_logic_vector(3 downto 0) := "0100";
-  constant display_sub         :std_logic_vector(3 downto 0) := "1000";
+  type mem_t is array (0 to 3) of std_logic_vector(7 downto 0);
+  signal mem  : mem_t;
+  signal addr : integer range 0 to 3;
+
+  signal reset_meta  : std_logic;
+  signal reset       : std_logic;
+  signal execute_p   : std_logic;
+  signal ex          : std_logic;
+  signal switch_sync : std_logic_vector(7 downto 0);
+  signal op_sync     : std_logic_vector(1 downto 0);
+  signal alu_out     : std_logic_vector(7 downto 0);
+  signal latest      : std_logic_vector(7 downto 0);
+  signal padded      : std_logic_vector(11 downto 0);
+  signal ones        : std_logic_vector(3 downto 0);
+  signal tens        : std_logic_vector(3 downto 0);
+  signal hundreds    : std_logic_vector(3 downto 0);
+
 begin
 
-  state_out <= state;
-  
-  process(reset,clk)
+  execute_p <= not execute;
+  latest    <= mem(addr);
+  padded    <= "0000" & latest;
+
+  -- synchronize reset and make it active high
+  process(clk, reset_n)
   begin
-    if(reset = '1') then
-      a <=  zero;
-      b <=  zero;
-    elsif rising_edge(clk) then  
-       if(state =  input_a)then
-        a <= input_sync;
-       elsif(state =  input_b)then 
-        b <= input_sync;
-      end if ;
-    end if;
-  end process; 
-  
-  process(reset,clk)
-  begin
-    if(reset = '1') then
-      add_SUB  <= '0';
-    elsif rising_edge(clk) then 
-      if(state =  display_add)then
-        add_SUB <= '0';
-      elsif(state =  display_sub)then 
-        add_SUB <= '1';
-      end if;
-    end if;
-  end process;
-  
-  process(reset,clk)
-  begin
-    if(reset = '1') then
-      result <=  '0'& zero;
+    if reset_n = '0' then
+      reset_meta <= '1';
+      reset      <= '1';
     elsif rising_edge(clk) then
-      if(state =  input_a)then
-        result <= '0' & a;
-      elsif(state =  input_b)then 
-        result <= '0' & b;
-      elsif(state =  display_add)then 
-        result <= bcd;
-      elsif(state =  display_sub)then 
-        result <= bcd;
-      end if ;
+      reset_meta <= '0';
+      reset      <= reset_meta;
     end if;
   end process;
-  
-  
- add: generic_add_sub   
-    generic map(
-      bits => 8   
-    )
-    port map(        
-      a              => a,
-      b              => b,
-      cin            => '0',
-      add_SUB        => add_SUB,
-      sum            => bcd(7 downto 0),
-      cout           => bcd(8)
-    );
 
-  sync_add: rising_edge_synchronizer 
+  -- state machine and memory
+ 
+  process(clk, reset)
+  begin
+    if reset = '1' then
+      state <= read_s;
+      mem   <= (others => (others => '0'));
+      addr  <= 0;
+    elsif rising_edge(clk) then
+      case state is
+        when read_s =>
+          if ex = '1' then
+            state <= proc_s;
+          end if;
+        when proc_s =>
+          if addr = 3 then
+            addr <= 1;
+          else
+            addr <= addr + 1;
+          end if;
+          -- save the answer in the next location
+          if addr = 3 then
+            mem(1) <= alu_out;
+          else
+            mem(addr + 1) <= alu_out;
+          end if;
+          state <= write_s;
+        when write_s =>
+          state <= read_s;
+      end case;
+    end if;
+  end process;
+
+  with state select
+    led <= "001" when read_s,
+           "010" when proc_s,
+           "100" when write_s;
+
+  sync_ex: rising_edge_synchronizer
     port map(
-      clk               => clk,
-      reset             => reset,
-      input             => btn,
-      edge              => btn_sync
-    );
+      clk => clk, 
+      reset => reset, 
+      input => execute_p, 
+      edge => ex
+      );
 
-  sync_a: synchronizer 
+  sync_sw: synchronizer
     generic map(
       bits => 8
-    )
+      )
     port map(
-      clk               => clk,
-      reset             => reset,
-      async_in          => input,
-      sync_out          => input_sync
+      input => switch, 
+      clk => clk, 
+      reset => reset, 
+      output => switch_sync
+      );
+
+  sync_op: synchronizer
+    generic map(
+      bits => 2
+      )
+    port map(
+      input => op, 
+      clk => clk, 
+      reset => reset, 
+      output => op_sync
+      );
+
+  math: alu
+    port map(
+      clk => clk, 
+      reset => reset, 
+      a => latest, 
+      b => switch_sync,
+      op => op_sync, 
+      result => alu_out
+      );
+
+  dabble: double_dabble
+    port map(
+      result_padded => padded, 
+      ones => ones, 
+      tens => tens, 
+      hundreds => hundreds
+      );
+
+  disp_0: seven_seg 
+    port map(
+      reset => reset, 
+      bcd => ones,     
+      seven_seg_out => bcd_0
+      );
+
+  disp_1: seven_seg 
+    port map(
+      reset => reset,
+      bcd => tens,     
+      seven_seg_out => bcd_1
+      );
+
+  disp_2: seven_seg 
+  port map(
+    reset => reset,
+    bcd => hundreds, 
+    seven_seg_out => bcd_2
     );
 
-  states: state_machine  
-    port map(        
-      clk            => clk,
-      reset          => reset,
-      button         => btn_sync,
-      state          => state
-    );
-    
-  dabble: double_dabble
-    generic map(
-      bits => 9   
-    )
-    port map(
-      input           =>result,
-      ones            =>ones,
-      tens            =>tens,
-      hundreds        =>hundreds
-    );  
-  
-  disp_one: seven_seg  
-    port map(        
-      clk            => clk,
-      reset          => reset,
-      bcd            => ones,
-      seven_seg_out  => one_out
-    );
-  
-  disp_ten: seven_seg  
-    port map(        
-      clk            => clk,
-      reset          => reset,
-      bcd            => tens,
-      seven_seg_out  => ten_out
-    );
-    
-  disp_hun: seven_seg  
-    port map(        
-      clk            => clk,
-      reset          => reset,
-      bcd            => hundreds,
-      seven_seg_out  => hun_out
-    );
-    
 end beh;

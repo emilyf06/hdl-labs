@@ -1,0 +1,18 @@
+-- instruction = opcode[9:8] & operand[7:0]
+-- 00 add, 01 sub, 10 mul, 11 div
+DEPTH = 16;
+WIDTH = 10;
+ADDRESS_RADIX = DEC;
+DATA_RADIX = BIN;
+CONTENT
+BEGIN
+  0 : 0000000100;  -- add 4   ->   4
+  1 : 1000001000;  -- mul 8   ->  32
+  2 : 0100000010;  -- sub 2   ->  30
+  3 : 1100000010;  -- div 2   ->  15
+  4 : 0000000011;  -- add 3   ->  18
+  5 : 0100010100;  -- sub 20  -> 254  (wraps, base 256)
+  6 : 1000000010;  -- mul 2   -> 252  (508 mod 256)
+  7 : 1100000000;  -- div 0   -> 255  (divide-by-zero guard)
+  [8..15] : 0000000000;  -- add 0
+END;

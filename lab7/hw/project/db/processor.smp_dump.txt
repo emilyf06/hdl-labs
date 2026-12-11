@@ -1,0 +1,7 @@
+
+State Machine - |top|state
+Name state.write_s state.proc_s state.fetch_s state.read_s 
+state.read_s 0 0 0 0 
+state.fetch_s 0 0 1 1 
+state.proc_s 0 1 0 1 
+state.write_s 1 0 0 1 
